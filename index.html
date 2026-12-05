@@ -74,7 +74,7 @@ input[type=file]{width:100%;color:#bbb}input[type=text]{width:100%;padding:12px;
 
 <section class="panel">
   <label>Vista previa de postal · 10 × 15 cm</label>
-  <canvas id="canvas" class="preview" width="1181" height="1748"></canvas>
+  <canvas id="canvas" class="preview" width="1181" height="1772"></canvas>
   <div class="status" id="printStatus">Completa las cuatro fotografías para crear tu postal.</div>
   <div class="row">
     <button id="print" disabled>Preparar impresión</button>
@@ -145,7 +145,7 @@ function drawCrop(img,x,y,w,h){
  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
 }
 async function renderCollage(){
- const W=1181,H=1748,gap=Number(document.querySelector('#gap').value),margin=34,footer=190;
+ const W=1181,H=1772,gap=Number(document.querySelector('#gap').value),margin=34,footer=190;
  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
  const cellW=(W-2*margin-gap)/2,cellH=(H-2*margin-footer-gap)/2;
  for(let i=0;i<4;i++){const im=new Image();im.src=shots[i];await im.decode();const x=margin+(i%2)*(cellW+gap),y=margin+Math.floor(i/2)*(cellH+gap);drawCrop(im,x,y,cellW,cellH)}
