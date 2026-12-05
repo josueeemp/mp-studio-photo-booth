@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MP STUDIO PHOTO BOOTH</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#1c1c1e;--muted:#a1a1aa;--accent:#e6a85e;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 18px}
+.brand{font-size:18px;font-weight:800;letter-spacing:2px}.pill{font-size:11px;color:#111;background:var(--accent);padding:6px 9px;border-radius:99px;font-weight:800}
+h1{font-size:27px;margin:12px 0 6px}p{color:var(--muted);line-height:1.45;margin:6px 0 16px}
+.panel{background:var(--panel);border:1px solid #333;border-radius:18px;padding:14px;margin:14px 0}
+video{width:100%;aspect-ratio:3/4;object-fit:cover;background:#000;border-radius:14px;transform:scaleX(1)}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1}
+button,.filebtn{border:0;border-radius:13px;padding:14px 16px;font-size:15px;font-weight:750;background:var(--accent);color:#17120b;cursor:pointer}
+button.secondary,.filebtn.secondary{background:#333;color:#fff;border:1px solid #555}
+button:disabled{opacity:.4;cursor:not-allowed}
+.status{font-size:14px;color:var(--accent);min-height:22px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.slot{position:relative;aspect-ratio:1/1;background:#292929;border:1px dashed #666;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#aaa}
+.slot img{width:100%;height:100%;object-fit:cover}.slot b{position:absolute;left:8px;top:8px;background:#000b;padding:4px 7px;border-radius:8px}
+.slot button{position:absolute;right:6px;bottom:6px;padding:7px 9px;font-size:12px}
+label{display:block;font-size:13px;color:#ddd;margin-bottom:7px}
+input[type=file]{width:100%;color:#bbb}input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid #555;background:#111;color:white}
+.preview{width:100%;max-width:330px;margin:10px auto;display:block;border-radius:5px;background:#fff}
+.small{font-size:12px;color:#999}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">MP STUDIO</div><span class="pill">PHOTO BOOTH · BETA</span></header>
+<h1>Tu recuerdo en cuatro fotos.</h1>
+<p>Captura cuatro momentos, revisa el collage y prepara tu postal para imprimir.</p>
+
+<section class="panel" id="capturePanel">
+  <label>Vista de cámara · trasera</label>
+  <video id="video" autoplay playsinline muted></video>
+  <div class="status" id="status">Pulsa “Activar cámara” para comenzar.</div>
+  <div class="row">
+    <button id="startCamera">Activar cámara</button>
+    <button id="startSession" disabled>Iniciar 4 fotos</button>
+  </div>
+  <p class="small">La aplicación solicitará permiso para usar la cámara. Mantén Safari abierto durante la sesión.</p>
+</section>
+
+<section class="panel">
+  <label>Fotografías de la sesión</label>
+  <div class="grid" id="shots">
+    <div class="slot"><span>Foto 1</span></div><div class="slot"><span>Foto 2</span></div>
+    <div class="slot"><span>Foto 3</span></div><div class="slot"><span>Foto 4</span></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="secondary" id="retakeAll">Nueva sesión</button>
+    <button id="makeCollage" disabled>Crear postal</button>
+  </div>
+</section>
+
+<section class="panel" id="designPanel">
+  <label>Logotipo de MP STUDIO (PNG recomendado)</label>
+  <input id="logoFile" type="file" accept="image/*">
+  <p class="small">El logotipo se coloca centrado en una franja inferior discreta. Puedes cargarlo ahora o más adelante.</p>
+  <label for="logoScale">Tamaño del logotipo</label>
+  <input id="logoScale" type="range" min="12" max="38" value="23" style="width:100%">
+  <label for="gap">Separación entre fotografías</label>
+  <input id="gap" type="range" min="0" max="24" value="8" style="width:100%">
+</section>
+
+<section class="panel">
+  <label>Vista previa de postal · 10 × 15 cm</label>
+  <canvas id="canvas" class="preview" width="1181" height="1748"></canvas>
+  <div class="status" id="printStatus">Completa las cuatro fotografías para crear tu postal.</div>
+  <div class="row">
+    <button id="print" disabled>Preparar impresión</button>
+    <button class="secondary" id="save" disabled>Guardar JPG</button>
+  </div>
+  <p class="small">“Preparar impresión” abre las opciones de iOS para compartir o imprimir. Selecciona Imprimir y elige Canon SELPHY CP1500 cuando aparezca.</p>
+</section>
+<p class="small">Beta local de MP STUDIO. Las fotografías se procesan en el dispositivo y no se suben a un servidor.</p>
+</main>
+<script>
+const video=document.querySelector('#video'), statusEl=document.querySelector('#status');
+const startCamera=document.querySelector('#startCamera'), startSession=document.querySelector('#startSession');
+const makeCollage=document.querySelector('#makeCollage'), printBtn=document.querySelector('#print'), saveBtn=document.querySelector('#save');
+const canvas=document.querySelector('#canvas'), ctx=canvas.getContext('2d');
+let stream=null, shots=[null,null,null,null], logo=null, busy=false;
+
+function setStatus(t){statusEl.textContent=t}
+async function openCamera(){
+ try{
+  if(!navigator.mediaDevices?.getUserMedia) throw new Error('Abre esta aplicación desde una dirección HTTPS en Safari.');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:2560}},audio:false});
+  video.srcObject=stream; await video.play(); startSession.disabled=false; startCamera.textContent='Cámara activada'; setStatus('Cámara lista. Coloca a los invitados en el encuadre.');
+ }catch(e){setStatus('No se pudo abrir la cámara: '+e.message)}
+}
+startCamera.addEventListener('click',openCamera);
+
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+function updateSlots(){
+ const root=document.querySelector('#shots'); root.innerHTML='';
+ shots.forEach((src,i)=>{
+  const d=document.createElement('div');d.className='slot';
+  if(src){const im=document.createElement('img');im.src=src;d.appendChild(im)}
+  else d.innerHTML='<span>Foto '+(i+1)+'</span>';
+  const tag=document.createElement('b');tag.textContent=(i+1)+'/4';d.appendChild(tag);
+  if(src){const b=document.createElement('button');b.className='secondary';b.textContent='Repetir';b.onclick=()=>retakeOne(i);d.appendChild(b)}
+  root.appendChild(d);
+ });
+ const ready=shots.every(Boolean);makeCollage.disabled=!ready;
+}
+function captureFrame(){
+ const w=video.videoWidth,h=video.videoHeight;
+ if(!w||!h) throw new Error('La cámara aún no está lista.');
+ const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(video,0,0,w,h);
+ return c.toDataURL('image/jpeg',.94);
+}
+async function countdownAndCapture(index){
+ for(let n=5;n>0;n--){setStatus('Fotografía '+(index+1)+' de 4 · '+n);await wait(1000)}
+ shots[index]=captureFrame();updateSlots();
+}
+startSession.addEventListener('click',async()=>{
+ if(busy||!stream)return;busy=true;startSession.disabled=true;
+ try{shots=[null,null,null,null];updateSlots();
+  for(let i=0;i<4;i++){await countdownAndCapture(i);if(i<3)await wait(350)}
+  setStatus('¡Sesión completa! Revisa las cuatro fotografías y crea tu postal.');
+ }catch(e){setStatus(e.message)}finally{busy=false;startSession.disabled=false}
+});
+async function retakeOne(i){
+ if(!stream||busy)return;busy=true;startSession.disabled=true;
+ try{await countdownAndCapture(i);setStatus('Fotografía reemplazada.')}
+ catch(e){setStatus(e.message)}finally{busy=false;startSession.disabled=false}
+}
+document.querySelector('#retakeAll').onclick=()=>{shots=[null,null,null,null];updateSlots();setStatus('Sesión reiniciada.');printBtn.disabled=true;saveBtn.disabled=true};
+document.querySelector('#logoFile').addEventListener('change',e=>{
+ const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{logo=im; if(shots.every(Boolean))renderCollage()};im.src=r.result};r.readAsDataURL(f);
+});
+function drawCrop(img,x,y,w,h){
+ const s=Math.max(w/img.width,h/img.height),sw=w/s,sh=h/s,sx=(img.width-sw)/2,sy=(img.height-sh)/2;
+ ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+}
+async function renderCollage(){
+ const W=1181,H=1748,gap=Number(document.querySelector('#gap').value),margin=34,footer=190;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+ const cellW=(W-2*margin-gap)/2,cellH=(H-2*margin-footer-gap)/2;
+ for(let i=0;i<4;i++){const im=new Image();im.src=shots[i];await im.decode();const x=margin+(i%2)*(cellW+gap),y=margin+Math.floor(i/2)*(cellH+gap);drawCrop(im,x,y,cellW,cellH)}
+ if(logo){
+  const maxW=W*Number(document.querySelector('#logoScale').value)/100,maxH=footer-35,s=Math.min(maxW/logo.width,maxH/logo.height);
+  const w=logo.width*s,h=logo.height*s;ctx.drawImage(logo,(W-w)/2,H-footer+(footer-h)/2,w,h);
+ }
+}
+makeCollage.addEventListener('click',async()=>{
+ if(!shots.every(Boolean))return;await renderCollage();printBtn.disabled=false;saveBtn.disabled=false;
+ document.querySelector('#printStatus').textContent='Postal lista. Revisa el encuadre antes de imprimir.';
+});
+document.querySelector('#gap').addEventListener('input',()=>{if(shots.every(Boolean))renderCollage()});
+document.querySelector('#logoScale').addEventListener('input',()=>{if(shots.every(Boolean))renderCollage()});
+function canvasBlob(){return new Promise(r=>canvas.toBlob(r,'image/jpeg',.96))}
+saveBtn.addEventListener('click',async()=>{
+ const blob=await canvasBlob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='MP-STUDIO-postal.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
+printBtn.addEventListener('click',async()=>{
+ const blob=await canvasBlob(),file=new File([blob],'MP-STUDIO-postal.jpg',{type:'image/jpeg'});
+ try{
+  if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'MP STUDIO - Postal'});}
+  else{const url=URL.createObjectURL(blob);const w=window.open(url,'_blank');if(!w){const a=document.createElement('a');a.href=url;a.download=file.name;a.click()}setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ }catch(e){if(e.name!=='AbortError')document.querySelector('#printStatus').textContent='No se pudo abrir compartir. Usa Guardar JPG y abre la imagen en Fotos.'}
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+updateSlots();
+// Carga automáticamente el logotipo de MP STUDIO incluido en el paquete.
+(async()=>{
+ try{
+  const response=await fetch('./logo.png');
+  if(!response.ok) return;
+  const blob=await response.blob();
+  const url=URL.createObjectURL(blob);
+  const im=new Image();
+  im.onload=()=>{logo=im;URL.revokeObjectURL(url);};
+  im.src=url;
+ }catch(e){}
+})();
+</script>
+</body>
+</html>
